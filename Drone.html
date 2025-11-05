@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JS Drone Synth (Note Snapping)</title>
+    <style>
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            text-align: center; 
+            padding: 20px; 
+            background-color: #1a1a1a;
+            color: #f0f0f0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            touch-action: manipulation; /* Prevent zoom */
+        }
+        h1 {
+            color: #64b5f6; /* Light blue title */
+        }
+        button { 
+            padding: 12px 24px; 
+            font-size: 18px; 
+            margin: 10px; 
+            border: none;
+            border-radius: 8px;
+            background-color: #0d6efd; /* Blue */
+            color: white;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.2);
+            transition: background-color 0.2s, transform 0.1s;
+        }
+        button:active {
+            transform: scale(0.98);
+        }
+        button.stop {
+             background-color: #dc3545; /* Red */
+        }
+
+        /* Master controls section */
+        .master-controls {
+            background-color: #2a2a2a;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            width: 90%;
+            max-width: 500px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3) inset;
+        }
+        .master-controls h2 {
+            margin: 0 0 15px 0;
+            color: #64b5f6;
+        }
+
+        /* Container for all drone controls */
+        .drone-container {
+            width: 90%;
+            max-width: 500px;
+            margin-bottom: 50px; /* Space at the bottom */
+        }
+
+        /* Individual drone control box */
+        .drone-control {
+            background-color: #222;
+            border: 1px solid #333;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+        .drone-control h2 {
+            margin-top: 0;
+            margin-bottom: 15px;
+            color: #64b5f6;
+        }
+
+        input[type="range"] { 
+            width: 90%; 
+            margin-top: 5px;
+        }
+        label {
+            display: block; /* Stack labels nicely */
+            font-size: 16px;
+            color: #ccc;
+            margin-top: 10px;
+        }
+        select {
+            background-color: #333;
+            color: #f0f0f0;
+            border: 1px solid #555;
+            border-radius: 4px;
+            padding: 5px;
+            font-size: 14px;
+            width: 90%;
+            margin-top: 5px;
+        }
+        .value-label {
+            font-size: 16px; 
+            color: #aaa; 
+            margin-top: 5px; 
+            font-family: 'Courier New', Courier, monospace;
+            min-height: 1.2em; /* Prevent layout shift */
+        }
+        
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        /* Flex row for scale controls */
+        .scale-controls {
+            display: flex;
+            justify-content: space-around;
+            width: 100%;
+        }
+        .scale-controls .control-group {
+            width: 45%;
+        }
+
+    </style>
+</head>
+<body>
+    <h1>Multi-Drone Synthesizer</h1>
+
+    <!-- Master Controls -->
+    <div class="master-controls">
+        <h2>Master Controls</h2>
+        <button id="toggleButton">Start Drones</button>
+        <div class="control-group">
+            <label for="master-vol">Master Volume</label>
+            <input type="range" id="master-vol" min="0" max="0.5" value="0.25" step="0.01">
+            <div id="master-vol-label" class="value-label">50%</div>
+        </div>
+        
+        <!-- Global Scale Controls -->
+        <h3 style="margin-bottom: 10px; margin-top: 20px; color: #aaa;">Global Scale</h3>
+        <div class="scale-controls">
+            <div class="control-group">
+                <label for="global-root">Root Note</label>
+                <select id="global-root">
+                    <option value="0">C</option>
+                    <option value="1">C#</option>
+                    <option value="2">D</option>
+                    <option value="3">D#</option>
+                    <option value="4">E</option>
+                    <option value="5">F</option>
+                    <option value="6">F#</option>
+                    <option value="7">G</option>
+                    <option value="8">G#</option>
+                    <option value="9" selected>A</option>
+                    <option value="10">A#</option>
+                    <option value="11">B</option>
+                </select>
+            </div>
+            <div class="control-group">
+                <label for="global-scale">Scale</label>
+                <select id="global-scale">
+                    <option value="free" selected>None (Free)</option>
+                    <option value="chromatic">Chromatic</option>
+                    <option value="major">Major</option>
+                    <option value="minor">Natural Minor</option>
+                    <option value="lydian">Lydian</option>
+                    <option value="pentatonic">Pentatonic Major</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <!-- Container for individual drones -->
+    <div class="drone-container">
+        <!-- Drone 1 -->
+        <div class="drone-control">
+            <h2>Drone 1</h2>
+            <div class="control-group">
+                <label for="wave-1">Waveform</label>
+                <select id="wave-1">
+                    <option value="sawtooth" selected>Sawtooth</option>
+                    <option value="sine">Sine</option>
+                    <option value="square">Square</option>
+                    <option value="triangle">Triangle</option>
+                </select>
+            </div>
+            <div class="control-group">
+                <label for="freq-1">Frequency (Hz)</label>
+                <input type="range" id="freq-1" min="40" max="800" value="110" step="0.1">
+                <div id="freq-label-1" class="value-label">110.0 Hz</div>
+            </div>
+            <div class="control-group">
+                <label for="fine-1">Fine Tune (Hz)</label>
+                <input type="range" id="fine-1" min="-2" max="2" value="0" step="0.01">
+                <div id="fine-label-1" class="value-label">+0.00 Hz</div>
+            </div>
+            <div class="control-group">
+                <label for="pan-1">Pan</label>
+                <input type="range" id="pan-1" min="-1" max="1" value="0" step="0.01">
+                <div id="pan-label-1" class="value-label">Center</div>
+            </div>
+            <div class="control-group">
+                <label for="vol-1">Volume</label>
+                <input type="range" id="vol-1" min="0" max="0.5" value="0.25" step="0.01">
+                <div id="vol-label-1" class="value-label">50%</div>
+            </div>
+        </div>
+        
+        <!-- Drone 2 -->
+        <div class="drone-control">
+            <h2>Drone 2</h2>
+            <div class="control-group">
+                <label for="wave-2">Waveform</label>
+                <select id="wave-2">
+                    <option value="sawtooth" selected>Sawtooth</option>
+                    <option value="sine">Sine</option>
+                    <option value="square">Square</option>
+                    <option value="triangle">Triangle</option>
+                </select>
+            </div>
+            <div class="control-group">
+                <label for="freq-2">Frequency (Hz)</label>
+                <input type="range" id="freq-2" min="40" max="800" value="220" step="0.1">
+                <div id="freq-label-2" class="value-label">220.0 Hz</div>
+            </div>
+            <div class="control-group">
+                <label for="fine-2">Fine Tune (Hz)</label>
+                <input type="range" id="fine-2" min="-2" max="2" value="0.1" step="0.01">
+                <div id="fine-label-2" class="value-label">+0.10 Hz</div>
+            </div>
+            <div class="control-group">
+                <label for="pan-2">Pan</label>
+                <input type="range" id="pan-2" min="-1" max="1" value="-0.5" step="0.01">
+                <div id="pan-label-2" class="value-label">Left</div>
+            </div>
+            <div class="control-group">
+                <label for="vol-2">Volume</label>
+                <input type="range" id="vol-2" min="0" max="0.5" value="0.25" step="0.01">
+                <div id="vol-label-2" class="value-label">50%</div>
+            </div>
+        </div>
+
+        <!-- Drone 3 -->
+        <div class="drone-control">
+            <h2>Drone 3</h2>
+            <div class="control-group">
+                <label for="wave-3">Waveform</label>
+                <select id="wave-3">
+                    <option value="sawtooth" selected>Sawtooth</option>
+                    <option value="sine">Sine</option>
+                    <option value="square">Square</option>
+                    <option value="triangle">Triangle</option>
+                </select>
+            </div>
+            <div class="control-group">
+                <label for="freq-3">Frequency (Hz)</label>
+                <input type="range" id="freq-3" min="40" max="800" value="330" step="0.1">
+                <div id="freq-label-3" class="value-label">330.0 Hz</div>
+            </div>
+             <div class="control-group">
+                <label for="fine-3">Fine Tune (Hz)</label>
+                <input type="range" id="fine-3" min="-2" max="2" value="0" step="0.01">
+                <div id="fine-label-3" class="value-label">+0.00 Hz</div>
+            </div>
+            <div class="control-group">
+                <label for="pan-3">Pan</label>
+                <input type="range" id="pan-3" min="-1" max="1" value="0.5" step="0.01">
+                <div id="pan-label-3" class="value-label">Right</div>
+            </div>
+            <div class="control-group">
+                <label for="vol-3">Volume</label>
+                <input type="range" id="vol-3" min="0" max="0.5" value="0.25" step="0.01">
+                <div id="vol-label-3" class="value-label">50%</div>
+            </div>
+        </div>
+
+        <!-- Drone 4 -->
+        <div class="drone-control">
+            <h2>Drone 4</h2>
+            <div class="control-group">
+                <label for="wave-4">Waveform</label>
+                <select id="wave-4">
+                    <option value="sine" selected>Sine</option>
+                    <option value="sawtooth">Sawtooth</option>
+                    <option value="square">Square</option>
+                    <option value="triangle">Triangle</option>
+                </select>
+            </div>
+            <div class="control-group">
+                <label for="freq-4">Frequency (Hz)</label>
+                <input type="range" id="freq-4" min="4F0" max="800" value="440" step="0.1">
+                <div id="freq-label-4" class="value-label">440.0 Hz</div>
+            </div>
+             <div class="control-group">
+                <label for="fine-4">Fine Tune (Hz)</label>
+                <input type="range" id="fine-4" min="-2" max="2" value="-0.05" step="0.01">
+                <div id="fine-label-4" class="value-label">-0.05 Hz</div>
+            </div>
+            <div class="control-group">
+                <label for="pan-4">Pan</label>
+                <input type="range" id="pan-4" min="-1" max="1" value="-0.25" step="0.01">
+                <div id="pan-label-4" class="value-label">Left</div>
+            </div>
+            <div class="control-group">
+                <label for="vol-4">Volume</label>
+                <input type="range" id="vol-4" min="0" max="0.5" value="0.2" step="0.01">
+                <div id="vol-label-4" class="value-label">40%</div>
+            </div>
+        </div>
+
+        <!-- Drone 5 -->
+        <div class="drone-control">
+            <h2>Drone 5</h2>
+            <div class="control-group">
+                <label for="wave-5">Waveform</label>
+                <select id="wave-5">
+                    <option value="sine" selected>Sine</option>
+                    <option value="sawtooth">Sawtooth</option>
+                    <option value="square">Square</option>
+                    <option value="triangle">Triangle</option>
+                </select>
+            </div>
+            <div class="control-group">
+                <label for="freq-5">Frequency (Hz)</label>
+                <input type="range" id="freq-5" min="40" max="800" value="550" step="0.1">
+                <div id="freq-label-5" class="value-label">550.0 Hz</div>
+            </div>
+             <div class="control-group">
+                <label for="fine-5">Fine Tune (Hz)</label>
+                <input type="range" id="fine-5" min="-2" max="2" value="0" step="0.01">
+                <div id="fine-label-5" class="value-label">+0.00 Hz</div>
+            </div>
+            <div class="control-group">
+                <label for="pan-5">Pan</label>
+                <input type="range" id="pan-5" min="-1" max="1" value="0.25" step="0.01">
+                <div id="pan-label-5" class="value-label">Right</div>
+            </div>
+            <div class="control-group">
+                <label for="vol-5">Volume</label>
+                <input type="range" id="vol-5" min="0" max="0.5" value="0.2" step="0.01">
+                <div id="vol-label-5" class="value-label">40%</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let audioCtx;
+        let masterGain;
+        let isPlaying = false;
+        const NUM_DRONES = 5;
+        // Array to hold our drone audio nodes
+        let drones = [];
+
+        const toggleButton = document.getElementById('toggleButton');
+        const masterVolSlider = document.getElementById('master-vol');
+        const masterVolLabel = document.getElementById('master-vol-label');
+        
+        // --- Scale/Note Snapping ---
+        const globalRootSelect = document.getElementById('global-root');
+        const globalScaleSelect = document.getElementById('global-scale');
+
+        const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+        const SCALE_DEFS = {
+            'chromatic': [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+            'major': [0, 2, 4, 5, 7, 9, 11],
+            'minor': [0, 2, 3, 5, 7, 8, 10],
+            'lydian': [0, 2, 4, 6, 7, 9, 11],
+            'pentatonic': [0, 2, 4, 7, 9]
+        };
+        
+        // This will hold all available note frequencies for the selected scale
+        let currentScaleNotes = [];
+        
+        // --- Collect all UI elements into arrays ---
+        const waveSelectors = [];
+        const freqSliders = [], freqLabels = [];
+        const fineSliders = [], fineLabels = [];
+        const panSliders = [], panLabels = [];
+        const volSliders = [], volLabels = [];
+
+        for (let i = 1; i <= NUM_DRONES; i++) {
+            waveSelectors.push(document.getElementById(`wave-${i}`));
+            freqSliders.push(document.getElementById(`freq-${i}`));
+            freqLabels.push(document.getElementById(`freq-label-${i}`));
+            fineSliders.push(document.getElementById(`fine-${i}`));
+            fineLabels.push(document.getElementById(`fine-label-${i}`));
+            panSliders.push(document.getElementById(`pan-${i}`));
+            panLabels.push(document.getElementById(`pan-label-${i}`));
+            volSliders.push(document.getElementById(`vol-${i}`));
+            volLabels.push(document.getElementById(`vol-label-${i}`));
+            
+            // Initialize drones array
+            drones.push({ osc: null, gain: null, panner: null });
+        }
+        
+        // --- Note/Scale Helper Functions ---
+
+        /**
+         * Converts semitones away from A4 (440Hz) to a frequency.
+         */
+        function semitonesToFreq(semitones) {
+            return 440 * Math.pow(2, semitones / 12);
+        }
+
+        /**
+         * Calculates all note frequencies for the currently selected global scale.
+         */
+        function calculateScale() {
+            const rootNoteIndex = parseInt(globalRootSelect.value); // 0-11 (C=0, A=9)
+            const scaleType = globalScaleSelect.value;
+
+            currentScaleNotes = [];
+            if (scaleType === 'free') {
+                return; // Snapping disabled
+            }
+
+            const intervals = SCALE_DEFS[scaleType];
+            
+            // A4 is our anchor (9 semitones from C)
+            // We find the semitone offset of our root note from A4
+            const rootOffsetFromA4 = rootNoteIndex - 9; // e.g., C (0) is -9 semitones from A
+
+            // *** FIX 1: Start octave loop below 0 to get notes lower than A4 ***
+            for (let octave = -4; octave < 4; octave++) { // Was: 0 to 8
+                for (const interval of intervals) {
+                    // Calculate semitones from A4 for this note
+                    const semitonesFromRoot = (octave * 12) + interval;
+                    const totalSemitones = rootOffsetFromA4 + semitonesFromRoot;
+                    
+                    const freq = semitonesToFreq(totalSemitones);
+                    
+                    // Filter for notes within our slider range
+                    if (freq >= 40 && freq <= 800) {
+                        // Get note name
+                        const noteIndex = (rootNoteIndex + interval) % 12;
+                        const noteName = NOTE_NAMES[noteIndex];
+                        // Estimate octave number (simple version, A4=4)
+                        const octaveNum = Math.floor(4 + (totalSemitones + 0.5) / 12); // +0.5 to help rounding
+                        
+                        currentScaleNotes.push({ freq: freq, name: `${noteName}${octaveNum}` });
+                    }
+                }
+            }
+            // Sort by frequency
+            currentScaleNotes.sort((a, b) => a.freq - b.freq);
+        }
+
+        /**
+         * Finds the closest note in the current scale to a given frequency.
+         */
+        function getClosestNote(freq) {
+            if (currentScaleNotes.length === 0) {
+                return null;
+            }
+            
+            // Find the note with the minimum frequency difference
+            return currentScaleNotes.reduce((prev, curr) => {
+                return (Math.abs(curr.freq - freq) < Math.abs(prev.freq - freq) ? curr : prev);
+            });
+        }
+
+
+        // --- UI Label Helper Functions ---
+        function updateMasterVolLabel() {
+            const vol = parseFloat(masterVolSlider.value);
+            const percentage = (vol / 0.5) * 100; 
+            masterVolLabel.textContent = `${percentage.toFixed(0)}%`;
+        }
+
+        /**
+         * Updates the main frequency label for a drone.
+         * snappedNoteName: (Optional) If provided, shows the note name.
+         */
+        function updateFreqLabel(index, snappedNoteName = null) {
+            const freq = parseFloat(freqSliders[index].value);
+            const fine = parseFloat(fineSliders[index].value);
+            const totalFreq = freq + fine;
+
+            if (snappedNoteName) {
+                // We are snapped to a note
+                freqLabels[index].textContent = `${totalFreq.toFixed(2)} Hz (${snappedNoteName})`;
+            } else if (globalScaleSelect.value !== 'free') {
+                // Scale is on, show approximate note
+                const closestNote = getClosestNote(freq);
+                if (closestNote) {
+                     freqLabels[index].textContent = `${totalFreq.toFixed(2)} Hz (~${closestNote.name})`;
+                } else {
+                     freqLabels[index].textContent = `${totalFreq.toFixed(2)} Hz`;
+                }
+            } else {
+                // Scale is off
+                freqLabels[index].textContent = `${totalFreq.toFixed(2)} Hz`;
+            }
+        }
+
+        function updateFineLabel(index) {
+            const fine = parseFloat(fineSliders[index].value);
+            fineLabels[index].textContent = `${fine >= 0 ? '+' : ''}${fine.toFixed(2)} Hz`;
+            // Find out if we're currently snapped
+            const baseFreq = parseFloat(freqSliders[index].value);
+            const closestNote = getClosestNote(baseFreq);
+            let noteName = null;
+            // Check if the slider value is *very* close to the note freq
+            if (closestNote && Math.abs(baseFreq - closestNote.freq) < 0.05) {
+                 noteName = closestNote.name;
+            }
+            updateFreqLabel(index, noteName); // Update main freq label
+        }
+
+        function updatePanLabel(index) {
+            const pan = parseFloat(panSliders[index].value);
+            if (Math.abs(pan) < 0.1) panLabels[index].textContent = 'Center';
+            else if (pan < 0) panLabels[index].textContent = `${(Math.abs(pan) * 100).toFixed(0)}% Left`;
+            else panLabels[index].textContent = `${(pan * 100).toFixed(0)}% Right`;
+        }
+
+        function updateVolLabel(index) {
+            const vol = parseFloat(volSliders[index].value);
+            const percentage = (vol / 0.5) * 100; 
+            volLabels[index].textContent = `${percentage.toFixed(0)}%`;
+        }
+
+        // --- Initialize all labels on load ---
+        updateMasterVolLabel();
+        // Calculate initial scale (None - Free)
+        calculateScale();
+        // Set initial labels (no snapping yet)
+        for (let i = 0; i < NUM_DRONES; i++) {
+            updateFreqLabel(i);
+            updateFineLabel(i);
+            updatePanLabel(i);
+            updateVolLabel(i);
+        }
+        
+        // --- Main Toggle Button Logic ---
+        toggleButton.addEventListener('click', () => {
+            if (!isPlaying) {
+                // --- STARTING THE DRONES ---
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                    masterGain = audioCtx.createGain();
+                    masterGain.connect(audioCtx.destination);
+                    masterGain.gain.value = masterVolSlider.value;
+                }
+
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                
+                // Snap all sliders just before starting
+                for (let i = 0; i < NUM_DRONES; i++) {
+                    snapFreqSlider(i, false); // Snap sliders, but don't update audio (it's off)
+                }
+
+                for (let i = 0; i < NUM_DRONES; i++) {
+                    const gainNode = audioCtx.createGain();
+                    gainNode.gain.value = volSliders[i].value;
+
+                    const pannerNode = audioCtx.createStereoPanner();
+                    pannerNode.pan.value = panSliders[i].value;
+
+                    const oscillator = audioCtx.createOscillator();
+                    oscillator.type = waveSelectors[i].value;
+                    
+                    const freq = parseFloat(freqSliders[i].value) + parseFloat(fineSliders[i].value);
+                    oscillator.frequency.value = freq;
+                    
+                    oscillator.connect(gainNode);
+                    gainNode.connect(pannerNode);
+                    pannerNode.connect(masterGain);
+                    
+                    oscillator.start(); 
+                    drones[i] = { osc: oscillator, gain: gainNode, panner: pannerNode };
+                }
+                
+                toggleButton.textContent = 'Stop Drones';
+                toggleButton.classList.add('stop');
+                isPlaying = true;
+
+            } else {
+                // --- STOPPING THE DRONES ---
+                for (let i = 0; i < NUM_DRONES; i++) {
+                    const drone = drones[i];
+                    if (drone.osc) {
+                        drone.osc.stop(audioCtx.currentTime + 0.1); // Stop smoothly
+                        drone.osc.onended = () => {
+                            if (drone.osc) drone.osc.disconnect();
+                            if (drone.gain) drone.gain.disconnect();
+                            if (drone.panner) drone.panner.disconnect();
+                        };
+                    }
+                }
+                
+                drones.fill({ osc: null, gain: null, panner: null });
+                toggleButton.textContent = 'Start Drones';
+                toggleButton.classList.remove('stop');
+                isPlaying = false;
+            }
+        });
+        
+        /**
+         * Snaps a frequency slider to the closest note and updates audio/labels.
+         * @param {number} index - The drone index.
+         * @param {boolean} [updateAudio=true] - Whether to update the running oscillator.
+         */
+        function snapFreqSlider(index, updateAudio = true) {
+            // Only snap if the scale is not 'free'
+            if (globalScaleSelect.value === 'free') {
+                 // Even if free, update the label to remove note name
+                 updateFreqLabel(index, null);
+                 return;
+            }
+            
+            const baseFreq = parseFloat(freqSliders[index].value);
+            const closestNote = getClosestNote(baseFreq);
+
+            if (closestNote) {
+                const fine = parseFloat(fineSliders[index].value);
+                const totalFreq = closestNote.freq + fine;
+
+                // Snap the slider
+                freqSliders[index].value = closestNote.freq;
+                // Update the label
+                updateFreqLabel(index, closestNote.name);
+                
+                // Update the audio
+                // *** FIX 2: Use `index` not `i` ***
+                if (updateAudio && drones[index].osc) {
+                    drones[index].osc.frequency.setValueAtTime(totalFreq, audioCtx.currentTime);
+                }
+            }
+        }
+
+        // --- Add listeners for all controls ---
+        masterVolSlider.addEventListener('input', () => {
+            updateMasterVolLabel();
+            if (masterGain) {
+                masterGain.gain.setValueAtTime(parseFloat(masterVolSlider.value), audioCtx.currentTime);
+            }
+        });
+        
+        // Scale listeners
+        globalRootSelect.addEventListener('change', () => {
+            calculateScale();
+            // Re-snap all drones to the new scale
+            for (let i = 0; i < NUM_DRONES; i++) {
+                snapFreqSlider(i, isPlaying); // Only update audio if playing
+            }
+        });
+        
+        globalScaleSelect.addEventListener('change', () => {
+            calculateScale();
+             // Re-snap all drones to the new scale (or free them)
+            for (let i = 0; i < NUM_DRONES; i++) {
+                snapFreqSlider(i, isPlaying); // Only update audio if playing
+            }
+        });
+
+
+        for (let i = 0; i < NUM_DRONES; i++) {
+            // Waveform listener
+            waveSelectors[i].addEventListener('input', () => {
+                if (drones[i].osc) {
+                    drones[i].osc.type = waveSelectors[i].value;
+                }
+            });
+
+            // Frequency slider listener (LIVE DRAG)
+            freqSliders[i].addEventListener('input', () => {
+                // On 'input' (dragging), just update the label and audio directly
+                // We don't snap here, to allow for smooth sweeping
+                updateFreqLabel(i); // Update label with ~note
+                if (drones[i].osc) {
+                    const freq = parseFloat(freqSliders[i].value) + parseFloat(fineSliders[i].value);
+                    drones[i].osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                }
+            });
+
+            // Frequency slider listener (MOUSE UP / TOUCH END)
+            freqSliders[i].addEventListener('change', () => {
+                // On 'change' (release), snap to the note
+                snapFreqSlider(i, true); 
+            });
+
+            // Fine-tune slider listener
+            fineSliders[i].addEventListener('input', () => {
+                updateFineLabel(i); // This will also update the main freq label
+                if (drones[i].osc) {
+                    const freq = parseFloat(freqSliders[i].value) + parseFloat(fineSliders[i].value);
+                    drones[i].osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                }
+            });
+
+            // Pan slider listener
+            panSliders[i].addEventListener('input', () => {
+                updatePanLabel(i);
+                if (drones[i].panner) {
+                    drones[i].panner.pan.setValueAtTime(parseFloat(panSliders[i].value), audioCtx.currentTime);
+                }
+            });
+
+            // Volume slider listener
+            volSliders[i].addEventListener('input', () => {
+                updateVolLabel(i);
+                if (drones[i].gain) {
+                    drones[i].gain.gain.setValueAtTime(parseFloat(volSliders[i].value), audioCtx.currentTime);
+                }
+            });
+        }
+    </script>
+</body>
+</html>
